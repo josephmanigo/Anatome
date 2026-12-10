@@ -51,6 +51,8 @@ do $$ declare rows jsonb; begin
                  where (r->>'accountNumber')::int = a.n and (r->>'mode')::int = m.id
                  group by r->>'unitId' having count(distinct (r->>'difficulty')::int) = 3))
     or (rows->0->>'accountNumber')::int < 31
+    or exists (select 1 from jsonb_array_elements(rows) r where (r->>'accountNumber')::int between 1 and 30
+               and ((r->>'scorePercent')::int not between 50 and 100 or (r->>'scorePercent')::int % 5 <> 0))
     or not exists (select 1 from jsonb_array_elements(rows) r
                    where r @> '{"accountNumber":2,"unitId":"airways","mode":1,"difficulty":1,"scorePercent":75,"assessmentRetries":4}')
     or not (rows->0 @> '{"unitId":"chest-wall","mode":1,"difficulty":0,"scorePercent":88,"assessmentRetries":3}')
