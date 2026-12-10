@@ -1,0 +1,16 @@
+{
+  "verifiedOn": "2026-12-10",
+  "adminEmail": "joseph.manigo@hcdc.edu.ph",
+  "backendProject": "ckefbyhshjrlkheunpgc",
+  "table": "public.thorax_log_accounts",
+  "databaseTest": "Live authenticated-role SQL check using the verified account ID. All 30 ordered UUID/retry pairs matched the fixture.",
+  "anonymousTableHttpStatus": 401,
+  "anonymousFunctionHttpStatus": 401,
+  "packagedFeatureMetadataChecks": 9,
+  "apkChecks": 20,
+  "apkSha256": "a164f61f2d14eba7a55eceb09e9b1bac8013ae2daa610c4c0ec888d4d23a788a",
+  "apkBuild": "Unity Android IL2CPP export, Gradle :launcher:assembleRelease",
+  "uiCheck": "PASS: Guest and learner have no Logs button. Admin opened Logs. All 30 UUID and retry pairs matched. Last row reachable. Logging out removed the panel. Unity Play mode, isolated account and transport fixtures.",
+  "mailboxSignInTested": false,
+  "headsetTested": false
+}

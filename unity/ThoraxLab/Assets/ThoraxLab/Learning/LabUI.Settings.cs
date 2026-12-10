@@ -27,7 +27,7 @@ namespace ThoraxLab.Learning
             {
                 case "Quick setup":
                     ReadabilitySettings(false);
-                    Button(content,"Move panel in front of me",RecenterPanel);
+                    Button(content,"Move panel in front of me",RecallPanel);
                     Rule(content);
                     MovementSettings();
                     Toggle(content,"Left dominant hand",()=>draft.leftHanded,v=>draft.leftHanded=v);
@@ -68,7 +68,7 @@ namespace ThoraxLab.Learning
                     Toggle(content,"Comfort vignette",()=>draft.vignette,v=>{draft.vignette=v;RenderSettingsPage();});
                     if(draft.vignette)Slider(content,"Comfort view (degrees)",40,100,()=>draft.comfortFov,v=>draft.comfortFov=v,"0");
                     Text(content,"Comfort view narrows the clear area while walking or turning smoothly. Higher values show more. It does not change the headset lenses. Simulator FOV changes only the computer preview. Press Apply to save.",20,Muted);
-                    Toggle(content,"Seated fallback height",()=>draft.seated,v=>draft.seated=v);Button(content,"Recenter panel",RecenterPanel);
+                    Toggle(content,"Seated fallback height",()=>draft.seated,v=>draft.seated=v);Button(content,"Recenter panel",RecallPanel);
                     Text(content,"Height assistance raises your view. Extra player height adds to it; table height moves the specimen. Press Apply to save and use these values.",21,Muted);
                     Toggle(content,"Automatic height assistance",()=>draft.autoHeight,v=>draft.autoHeight=v);
                     Text(content,"Floor tracking preserves your real sitting or standing height. Seated fallback is used only without floor height and with automatic assistance off.",20,Muted);

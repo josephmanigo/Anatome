@@ -129,9 +129,9 @@ namespace ThoraxLab.Learning
             Button(content,"Settings",()=>{previousScreen=ReturnFromMenu;ShowSettings();});
             Button(content,"How to play & unlock levels",()=>ShowLearningGuidelines(ShowPauseMenu));
             if(app.Account.UserId!=null||app.Preview)Button(content,"Your progress",()=>Leave(ShowProgress));
-            Button(content,"Move panel in front of me",RecenterPanel);
+            Button(content,"Move panel in front of me",RecallPanel);
             if(working)Button(content,app.MuseumActive?"Leave museum":"Save step and leave activity",()=>Leave(ShowHub));
-            Text(content,"Point to a button and squeeze the trigger. Hold grip on the top bar to move the panel; turn your wrist to rotate it. Release grip to leave it in place.",21,Muted);
+            Text(content,"Press B on the right controller or Y on the left to bring this panel in front of you. Use the trigger to select. Hold grip on the top bar to move or rotate the panel.",21,Muted);
         }
         void Leave(Action destination)
         {
@@ -197,6 +197,7 @@ namespace ThoraxLab.Learning
             if(app.Account.UserId==null&&!app.Preview){ShowSignIn();return;}
             if(!app.Session.busy){app.Interrupt();app.Session.SetMode(LabMode.Explore);if(app.Presentation)app.Presentation.ShowIntact();}
             Page("Career",app.Progress.orientationCompleted?"What will you discover next?":"Your operating room");
+            if (app.Account.CanOpenDemoLogs) Button(content, "Logs", ShowDemoLogs);
             if(!app.Progress.orientationCompleted)
             {
                 LearningGuidelines(content);
@@ -225,6 +226,44 @@ namespace ThoraxLab.Learning
             if(app.Preview)Button(content,"Sign in to save progress",()=>{app.Interrupt();ShowSignIn();});
             ErrorArea();
         }
+        void ShowDemoLogs()
+        {
+            if (!app.Account.CanOpenDemoLogs) { ShowHub(); return; }
+            Page("Logs", "Logs", back: ShowHub, backName: "Back to lab");
+            var roster = Text(content, "Loading account IDs…", 24, Accent);
+            var panel = content;
+            Load();
+
+            async void Load()
+            {
+                try
+                {
+                    var accounts = await app.Account.FetchDemoLogs();
+                    if (!panel || content != panel || !app.Account.CanOpenDemoLogs) return;
+                    roster.text = accounts.Length + " fictional accounts · Assessment retries";
+                    AddRow("Account ID", "Retries");
+                    Rule(panel);
+                    foreach (var account in accounts) AddRow(account.accountId, account.assessmentRetries.ToString());
+                }
+                catch (Exception ex)
+                {
+                    if (!panel || content != panel) return;
+                    roster.text = ex.Message;
+                    Button(panel, "Retry", ShowDemoLogs);
+                }
+            }
+
+            void AddRow(string id, string retries)
+            {
+                var row = NavigationRow(panel, "Account and retries");
+                var idLayout = Size(Text(row, id, 24), flexible: 1);
+                idLayout.minWidth = idLayout.preferredWidth = 0;
+                var count = Text(row, retries, 24);
+                count.alignment = TextAlignmentOptions.MidlineRight;
+                Size(count, width: 90 * TextScale);
+            }
+        }
+
         void ShowModes()
         {
             Page("Modes","Choose how to learn",back:ShowHub,backName:"Back to lab");
@@ -477,6 +516,17 @@ namespace ThoraxLab.Learning
             screen.rotation=Quaternion.LookRotation(screen.position-Camera.main.transform.position,Vector3.up);
         }
         public void RecenterPanel(){panelDragPointer=-1;if(xrLayout)SetXRLayout();}
+        public void RecallPanel()
+        {
+            if (!xrLayout || !screen) return;
+            var head = canvas.worldCamera.transform;
+            var forward = Vector3.ProjectOnPlane(head.forward, Vector3.up);
+            if (forward.sqrMagnitude < .0001f) forward = Vector3.Cross(head.right, Vector3.up);
+            forward.Normalize();
+            panelDragPointer = -1;
+            foreach (var pointer in xrPointers.Values) { ReleasePointer(pointer, null); Hover(pointer, null); }
+            screen.SetPositionAndRotation(head.position + forward * (.95f * head.lossyScale.x), Quaternion.LookRotation(forward, Vector3.up));
+        }
         public bool RayPointer(Ray ray,bool press,Vector2 scroll=default,bool grip=false,bool held=false,int pointerId=1,Quaternion? controllerRotation=null)
         {
             if(!xrLayout||!screen||!EventSystem.current)return false;

@@ -19,6 +19,7 @@ namespace ThoraxLab.Learning
         float previousHeadHeight, nextOriginRequest;
         readonly VRStickInput moveInput=new VRStickInput(),turnInput=new VRStickInput();
         readonly SnapTurnLatch snapTurn=new SnapTurnLatch();
+        readonly InspectionButton leftRecall = new InspectionButton(), rightRecall = new InspectionButton();
         public void Initialize(LabRuntime value)
         {
             app=value; view=Camera.main; rig=view.transform.parent;
@@ -31,7 +32,7 @@ namespace ThoraxLab.Learning
             if(app?.UI==null)return;
             RefreshTrackingOrigin();
             var head=LearningXRInput.Read(XRNode.Head);
-            if(!head.tracked||!Finite(head.position)){headWasTracked=false;ResetLocomotion();comfort.SetMoving(false);return;}
+            if(!head.tracked||!Finite(head.position)){headWasTracked=false;leftRecall.Reset();rightRecall.Reset();ResetLocomotion();comfort.SetMoving(false);return;}
             // Hold the last valid camera pose while the runtime changes its
             // coordinate reference; never render its new pose with an old offset.
             if(tracked&&heightPending&&Time.frameCount<=originChangedFrame){comfort.SetMoving(false);return;}
@@ -61,10 +62,15 @@ namespace ThoraxLab.Learning
             if(originJump||floorPoseArrived){heightPending=true;resetHeightCalibration=true;}
             if(heightPending&&(firstTrackedPose||Time.frameCount>originChangedFrame))AlignHeight(head);
             previousHeadHeight=head.position.y;headWasTracked=true;
-            bool menu=LearningXRInput.Read(XRNode.LeftHand).menu||LearningXRInput.Read(XRNode.RightHand).menu;
+            var left = LearningXRInput.Read(XRNode.LeftHand);
+            var right = LearningXRInput.Read(XRNode.RightHand);
+            bool menu=left.menu||right.menu;
             if(app.Focused&&menu&&!menuWasPressed)app.UI.TogglePauseMenu();
             menuWasPressed=menu;
             if(app.CanInteract&&!app.UI.XRPanelCaptured)MoveVR();else{ResetLocomotion();comfort.SetMoving(false);}
+            bool pressedLeft = leftRecall.Press(left.source, app.Focused && left.tracked, left.recallPanel);
+            bool pressedRight = rightRecall.Press(right.source, app.Focused && right.tracked, right.recallPanel);
+            if (pressedLeft || pressedRight) app.UI.RecallPanel();
         }
         void MoveVR()
         {

@@ -78,7 +78,7 @@ After orientation, choose **Start an Easy lesson** for a short chest-wall identi
 
 ## Get comfortable
 
-Use trigger on UI buttons. Stick-scroll while pointing at a scroll panel; grip the panel's top edge to move it. The Menu panel offers **Move panel in front of me** and **Settings**.
+Press **B** on the right controller or **Y** on the left to bring the current panel directly in front of you at eye height. It stays there when you turn. Use the trigger to select, the stick to scroll, and grip the panel's top edge to move it by hand. You can also choose **Move panel in front of me** from the Menu.
 
 Opening Pause or losing tracking during orientation returns held skin to the table without completing the lesson. Release grip before trying again after tracking returns. During assembly, the part remains linked to its anatomical reference while held; the guide updates as you move and rotate it. Practice gives forgiving placement feedback. An incorrect assessment release remains in your recorded attempt after correction or Restore.
 

@@ -317,6 +317,8 @@ namespace ThoraxLab.Editor
                 Quaternion.Angle(Camera.main.transform.localRotation, headState.deviceRotation) < .5f &&
                 Vector3.Distance(hand.transform.localPosition, rightState.devicePosition) < .005f,
                 "Camera and LabHandInteractor transforms follow queued simulator local poses through LearningXRInput; focused=" + app.Focused);
+            foreach (var frames in VerifyPanelRecall()) yield return frames;
+            if (Environment.GetCommandLineArgs().Contains("--panel-recall-only")) yield break;
             foreach (var frames in VerifyScrubEntry()) yield return frames;
 
             if(Environment.GetCommandLineArgs().Contains("--model-inspection-only"))
@@ -649,6 +651,40 @@ namespace ThoraxLab.Editor
                 CaptureWorldInterface("operating-room/" + filename, 3840, 2160, camera);
             }
             finally { Destroy(camera.gameObject); }
+        }
+
+        IEnumerable<int> VerifyPanelRecall()
+        {
+            var originalHead = headState;
+            var panel = app.UI.Root;
+            var header = panel.Find("Top navigation");
+            var screenName = app.UI.ScreenName;
+            var originalPosition = panel.position;
+            var originalRotation = panel.rotation;
+            var eye = Camera.main.transform;
+            SetHead(originalHead.devicePosition + Vector3.right * .4f, Quaternion.Euler(14, 160, 0), true);
+            QueueAll(); yield return 4;
+            rightState = rightState.WithButton(ControllerButton.SecondaryButton, true);
+            QueueAll(); yield return 4;
+            var forward = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+            Require("panel_recall_right_b", Vector3.Distance(panel.position, eye.position + forward * .95f) < .005f &&
+                Vector3.Angle(panel.forward, forward) < .5f, "B centers the panel at eye height after moving and turning.");
+            var recalled = panel.position;
+            SetHead(originalHead.devicePosition + Vector3.left * .3f, Quaternion.Euler(-90, 70, 0), true);
+            QueueAll(); yield return 4;
+            Require("panel_recall_hold", Vector3.Distance(panel.position, recalled) < .001f,
+                "Holding B leaves the panel anchored while the learner moves.");
+            leftState = leftState.WithButton(ControllerButton.SecondaryButton, true);
+            QueueAll(); yield return 4;
+            forward = Vector3.Cross(eye.right, Vector3.up).normalized;
+            Require("panel_recall_left_y", Vector3.Distance(panel.position, eye.position + forward * .95f) < .005f &&
+                Vector3.Angle(panel.up, Vector3.up) < .5f, "Y recalls the panel independently while looking straight up.");
+            Require("panel_recall_preserves_page", app.UI.ScreenName == screenName && panel.Find("Top navigation") == header,
+                "Recalling the panel preserves the open page and its controls.");
+            rightState = rightState.WithButton(ControllerButton.SecondaryButton, false);
+            leftState = leftState.WithButton(ControllerButton.SecondaryButton, false);
+            headState = originalHead; QueueAll(); yield return 4;
+            panel.SetPositionAndRotation(originalPosition, originalRotation);
         }
 
         IEnumerable<int> VerifyScrubEntry()

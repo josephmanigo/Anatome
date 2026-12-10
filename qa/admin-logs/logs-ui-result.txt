@@ -1,0 +1,1 @@
+PASS: Guest and learner have no Logs button. Admin opened Logs. All 30 UUID and retry pairs matched. Last row reachable. Logging out removed the panel. Unity Play mode, isolated account and transport fixtures.
