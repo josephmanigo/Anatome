@@ -251,6 +251,8 @@ namespace ThoraxLab.Learning
                     foreach (var account in accounts)
                     {
                         var group = Column(panel, "Activity result", spacing: 2);
+                        if (account.accountNumber > 0)
+                            Text(group, "Account " + account.accountNumber.ToString("D3", CultureInfo.InvariantCulture), 24, Accent);
                         AddRow(group, account.accountId, account.playedOn.ToString("MMM'.' d, yyyy", CultureInfo.InvariantCulture),
                             account.scorePercent + "%", account.assessmentRetries.ToString());
                         string unit = app.Catalog.units.FirstOrDefault(u => u.id == account.unitId)?.title ?? account.unitId;

@@ -30,7 +30,7 @@ namespace ThoraxLab.Learning
         public string accountId, datePlayed, unitId;
         public LearningMode mode;
         public Difficulty difficulty;
-        public int assessmentRetries, scorePercent;
+        public int accountNumber, assessmentRetries, scorePercent;
         [NonSerialized] public DateTime playedOn;
     }
     [Serializable] sealed class DemoLogsReply { public LogAccount[] accounts; }

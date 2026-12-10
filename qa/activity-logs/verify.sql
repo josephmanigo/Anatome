@@ -42,7 +42,15 @@ do $$ declare rows jsonb; begin
   end;
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
   rows := public.thorax_activity_logs()->'accounts';
-  if jsonb_array_length(rows) <> 83
+  if jsonb_array_length(rows) <> 104
+    or (select count(distinct r->>'accountNumber') from jsonb_array_elements(rows) r) <> 31
+    or exists (select 1 from jsonb_array_elements(rows) r group by r->>'accountId'
+               having count(distinct r->>'accountNumber') <> 1)
+    or exists (select 1 from jsonb_array_elements(rows) r where (r->>'accountNumber')::int between 1 and 30
+               group by r->>'accountNumber' having count(distinct r->>'mode') < 2)
+    or (rows->0->>'accountNumber')::int < 31
+    or not exists (select 1 from jsonb_array_elements(rows) r
+                   where r @> '{"accountNumber":2,"unitId":"airways","mode":1,"difficulty":1,"scorePercent":75,"assessmentRetries":4}')
     or not (rows->0 @> '{"unitId":"chest-wall","mode":1,"difficulty":0,"scorePercent":88,"assessmentRetries":3}')
     or not (rows->1 @> '{"unitId":"chest-wall","mode":1,"difficulty":1,"scorePercent":76,"assessmentRetries":0}')
     or not (rows->2 @> '{"unitId":"airways","mode":3,"difficulty":2,"scorePercent":62,"assessmentRetries":0,"datePlayed":"2026-12-07"}')
@@ -50,7 +58,7 @@ do $$ declare rows jsonb; begin
                where r->>'accountId' <> '00000000-0000-4000-8000-000000000002'
                  and case when r->>'difficulty' = '2' then (r->>'assessmentRetries')::int <= 5
                           else (r->>'assessmentRetries')::int not between 2 and 5 end)
-    or exists (select 1 from jsonb_array_elements(rows) r where not (r ?& array['unitId','mode','difficulty','accountId','datePlayed','scorePercent','assessmentRetries']))
+    or exists (select 1 from jsonb_array_elements(rows) r where not (r ?& array['unitId','mode','difficulty','accountId','accountNumber','datePlayed','scorePercent','assessmentRetries']))
     or exists (select 1 from jsonb_array_elements(rows) r where r->>'accountId' <> '00000000-0000-4000-8000-000000000002'
       and exists (select 1 from generate_series(0,(r->>'difficulty')::int-1) level where not exists (
         select 1 from jsonb_array_elements(rows) prior where prior->>'accountId'=r->>'accountId'
@@ -58,6 +66,7 @@ do $$ declare rows jsonb; begin
           and (prior->>'difficulty')::int=level and (prior->>'scorePercent')::int>=80
           and prior->>'datePlayed'<r->>'datePlayed')))
     or has_table_privilege('authenticated','public.thorax_log_account_history','select')
+    or has_table_privilege('authenticated','public.thorax_log_player_numbers','select')
     or has_function_privilege('anon','public.thorax_activity_logs()','execute') then
     raise exception 'Wrong activity, difficulty, score, retries, or access';
   end if;
