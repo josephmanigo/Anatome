@@ -246,11 +246,18 @@ namespace ThoraxLab.Learning
                     roster.text = string.Format(CultureInfo.InvariantCulture,
                         "Average {0:0.0}%   ·   Highest {1}%   ·   Lowest {2}%",
                         accounts.Average(a => a.scorePercent), accounts.Max(a => a.scorePercent), accounts.Min(a => a.scorePercent));
-                    AddRow("Account ID", "Date Played", "Score", "Retries");
+                    AddRow(panel, "Account ID", "Date Played", "Score", "Retries");
                     Rule(panel);
                     foreach (var account in accounts)
-                        AddRow(account.accountId, account.playedOn.ToString("MMM'.' d, yyyy", CultureInfo.InvariantCulture),
+                    {
+                        var group = Column(panel, "Activity result", spacing: 2);
+                        AddRow(group, account.accountId, account.playedOn.ToString("MMM'.' d, yyyy", CultureInfo.InvariantCulture),
                             account.scorePercent + "%", account.assessmentRetries.ToString());
+                        string unit = app.Catalog.units.FirstOrDefault(u => u.id == account.unitId)?.title ?? account.unitId;
+                        Text(group, ModeName(account.mode) + " · " + unit, 22, Ink);
+                        Text(group, "Difficulty  " + account.difficulty, 20, Muted);
+                        Rule(panel);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -260,9 +267,9 @@ namespace ThoraxLab.Learning
                 }
             }
 
-            void AddRow(string id, string played, string score, string retries)
+            void AddRow(Transform parent, string id, string played, string score, string retries)
             {
-                var row = NavigationRow(panel, "Assessment log row");
+                var row = NavigationRow(parent, "Assessment log row");
                 Cell(id, 2.9f);
                 Cell(played, 1.8f);
                 Cell(score, .8f, TextAlignmentOptions.MidlineRight);

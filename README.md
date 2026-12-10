@@ -18,7 +18,7 @@ See the rib cage come together, explore six anatomy units and six patient cases,
 
 ## Play on Meta Quest
 
-[Download Anatome 1.6.9 for Quest with assessment logs](https://github.com/josephmanigo/Anatome/releases/download/v1.6.9-assessment-logs/Anatome-1.6.9-Assessment-Logs.apk) · [Release notes and corrected models](https://github.com/josephmanigo/Anatome/releases/tag/v1.6.9)
+[Download Anatome 1.6.9 for Quest with activity scores and difficulty](https://github.com/josephmanigo/Anatome/releases/download/v1.6.9-activity-logs/Anatome-1.6.9-Activity-Logs.apk) · [Release notes and corrected models](https://github.com/josephmanigo/Anatome/releases/tag/v1.6.9)
 
 Sideload the APK on Quest 2 or Quest 3 with SideQuest or Android Debug Bridge (ADB). This test build uses Android debug signing. Physical headset checks for this version are pending. For the Windows build and production signing workflow, see [Build and download the APK](docs/GITHUB-APK.md).
 
