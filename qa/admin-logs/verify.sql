@@ -50,9 +50,14 @@ begin
         55, 60, 50, 50, 50, 60, 50, 55, 50, 50] then
     raise exception 'Scores differ from the reference rows';
   end if;
-  if (select count(distinct (item->>'datePlayed')::date)
-      from jsonb_array_elements(accounts) as r(item)) <> 30 then
-    raise exception 'Expected a distinct play date for every sample account';
+  if (select array_agg(item->>'datePlayed' order by n)
+      from jsonb_array_elements(accounts) with ordinality as r(item,n)) is distinct from array[
+        '2026-11-23','2026-11-23','2026-11-23','2026-11-23','2026-11-23',
+        '2026-11-24','2026-11-24','2026-11-24','2026-11-25','2026-11-25','2026-11-25',
+        '2026-11-26','2026-11-26','2026-11-26','2026-11-27','2026-11-30','2026-11-30','2026-11-30',
+        '2026-12-01','2026-12-01','2026-12-01','2026-12-01','2026-12-01',
+        '2026-12-02','2026-12-02','2026-12-02','2026-12-02','2026-12-02','2026-12-02','2026-12-02'] then
+    raise exception 'Sample dates differ from the reference sheet';
   end if;
 end $$;
 

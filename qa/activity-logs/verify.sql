@@ -53,8 +53,9 @@ do $$ declare rows jsonb; begin
     or (rows->0->>'accountNumber')::int < 31
     or exists (select 1 from jsonb_array_elements(rows) r where (r->>'accountNumber')::int between 1 and 30
                group by r->>'accountNumber' having count(distinct r->>'datePlayed') <> 1)
-    or (select count(distinct r->>'datePlayed') from jsonb_array_elements(rows) r
-        where (r->>'accountNumber')::int between 1 and 30) <> 30
+    or exists (select 1 from jsonb_array_elements(rows) r where (r->>'accountNumber')::int between 1 and 30
+               and not exists (select 1 from jsonb_array_elements(public.thorax_demo_logs()->'accounts') a
+                               where a->>'accountId' = r->>'accountId' and a->>'datePlayed' = r->>'datePlayed'))
     or exists (select 1 from jsonb_array_elements(rows) r where (r->>'accountNumber')::int between 1 and 30
                and ((r->>'scorePercent')::int not between 50 and 100 or (r->>'scorePercent')::int % 5 <> 0))
     or not exists (select 1 from jsonb_array_elements(rows) r
