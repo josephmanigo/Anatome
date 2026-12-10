@@ -45,6 +45,7 @@ public class LabHandInteractor:XRBaseInteractor {
   // Keep observing button edges while hidden so tracking recovery cannot replay a held trigger.
   device=InputDevices.GetDeviceAtXRNode(hand);var xr=Learning.LearningXRInput.Read(hand);bool sourceChanged=lastSource!=xr.source;lastSource=xr.source;if(sourceChanged||!xr.tracked||!Learning.LearningXRInput.HeadTracked||(app&&!app.Focused)){if(line)line.enabled=false;grip=false;gripArmed=false;previousGrip=xr.grip;previousTrigger=xr.trigger;toggledGrip=false;cutCancelled|=xr.trigger;stroke.Clear();cuttingContacts.EndStroke();foreach(var selected in interactablesSelected){var held=(selected as Component)?.GetComponent<Learning.ProcedureTool>();if(held)held.activating=false;}if(app&&app.UI)app.UI.CancelXRPointer((int)hand+1);return;}
   transform.SetLocalPositionAndRotation(xr.position,xr.rotation);
+  bool wasGripping=grip;
   grip=xr.grip;trigger=xr.trigger;
   var preferences=app?.Settings?.Current;
   bool rawGrip=grip;if(!rawGrip)gripArmed=true;if(preferences!=null&&preferences.toggleGrip&&xr.source!=Learning.XRInteractionSource.BareHand){if(gripArmed&&grip&&!previousGrip)toggledGrip=!toggledGrip;grip=toggledGrip;}previousGrip=rawGrip;
@@ -78,6 +79,8 @@ public class LabHandInteractor:XRBaseInteractor {
   foreach(var selected in interactablesSelected){var held=(selected as Component)?.GetComponent<Learning.ProcedureTool>();if(held)held.activating=trigger&&!overUI&&app&&app.CanInteract;}
   if(app&&(!app.CanInteract||overUI)){if(!app.CanInteract){gripArmed=!rawGrip;toggledGrip=false;}stroke.Clear();cutCancelled|=trigger;cuttingContacts.EndStroke();previousTrigger=trigger;return;}
   var selectionHit=app&&app.CanUseCuttingTool?(h.collider?h.collider.GetComponentInParent<AnatomyStructure>():null):hit;
+  // In a case, gripping or carrying an item must not also submit an anatomy answer.
+  if(app && app.Variant?.mode==Learning.LearningMode.AnatomyCases && (wasGripping || rawGrip || grip || interactablesSelected.Count>0))selectionHit=null;
   if(trigger&&!previousTrigger){stroke.Clear();cutCancelled=false;cuttingContacts.EndStroke();if(button){button.Invoke();}else if(museumExhibit&&app&&app.MuseumActive){museumExhibit.Select();}else if(selectionHit&&!procedureTool){if(app)app.Select(selectionHit,h.collider&&h.collider.GetComponentInParent<AnatomyStructure>()==selectionHit?h.point:(Vector3?)null);else if(session.selected!=selectionHit)session.Select(selectionHit);}}
   var center=transform.position+transform.forward*.09f;var bladeRotation=transform.rotation;
   bool toolActive=session.mode==LabMode.Free&&app&&app.CanUseCuttingTool&&interactablesSelected.Count==0;

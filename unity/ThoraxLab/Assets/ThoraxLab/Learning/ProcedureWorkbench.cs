@@ -165,6 +165,7 @@ namespace ThoraxLab.Learning
             tool.grab=go.AddComponent<XRGrabInteractable>();tool.grab.movementType=XRBaseInteractable.MovementType.Instantaneous;tool.grab.throwOnDetach=false;
             tool.grab.useDynamicAttach=true;tool.grab.matchAttachPosition=true;tool.grab.matchAttachRotation=true;tool.grab.snapToColliderVolume=false;
             tool.grab.unparentTransformOnGrab=false;
+            tool.grab.selectExited.AddListener(_ => tool.activating = false);
             tool.tip=new GameObject("Working end").transform;tool.tip.SetParent(go.transform,false);tool.tip.localPosition=tip;
             AddToolLabel(tool);
             return tool;
@@ -325,7 +326,7 @@ namespace ThoraxLab.Learning
             if(objective.action==ActionKind.ClinicalDecision){AnimateResponse();return;}
             currentTool=HeldTool()??DesktopTool;
             bool needsTrigger=objective.action==ActionKind.ToolActivate;
-            bool active=currentTool&&(needsTrigger?currentTool.activating:currentTool.Held);
+            bool active=currentTool && currentTool.Held && (!needsTrigger || currentTool.activating);
             // A completed physical gesture cannot complete the next step at the same pose.
             // A new tool, a fresh grip or deliberate movement starts the next contact/route.
             if(!needsTrigger&&consumedGesture&&currentTool&&(currentTool!=completedTool||Vector3.Distance(currentTool.Tip,completedTip)>.025f))consumedGesture=false;
@@ -349,7 +350,20 @@ namespace ThoraxLab.Learning
             float angle=Vector3.Angle(currentTool.transform.forward,approach);
             bool correctTool=currentTool.toolId==objective.toolId;
             float radius=ContactRadius(objective,currentTool.toolId);
-            if(!correctTool){if(currentTool.activating||distance<=radius){contactDuration+=Time.deltaTime;if(contactDuration>=.8f){Submit(objective,currentTool,distance,angle,0);consumedGesture=true;}}else contactDuration=0;return;}
+            if (!correctTool)
+            {
+                if (currentTool.activating && distance <= radius)
+                {
+                    contactDuration += Mathf.Min(.1f, Time.deltaTime);
+                    if (contactDuration >= .8f)
+                    {
+                        Submit(objective, currentTool, distance, angle, 0);
+                        consumedGesture = true;
+                    }
+                }
+                else contactDuration = 0;
+                return;
+            }
             if(objective.action==ActionKind.Trace&&currentTool.toolId=="scalpel"&&Incision)
             {
                 var skin=Incision;

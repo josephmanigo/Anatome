@@ -11,6 +11,81 @@ namespace ThoraxLab.Editor
 {
     public sealed partial class LearningVRSimulatorVerificationRunner
     {
+        IEnumerable<int> VerifyHandlingScore()
+        {
+            var assembly = app.Catalog.units.Single(u => u.id == "chest-wall").variants
+                .Single(v => v.mode == LearningMode.AssembleAnatomy && v.difficulty == Difficulty.Easy);
+            app.StartActivity(assembly, SessionPhase.Assessment); yield return 4;
+            var objective = app.Engine.Current;
+            var piece = app.Structures[objective.targetId];
+            var attempt = app.Engine.Attempt;
+            int actions = attempt.actions.Count;
+            float score = attempt.score;
+            piece.RestorePose();
+            piece.transform.position += Vector3.up * (objective.maxDistance + .10f);
+            piece.TrySnap();
+            piece.RestorePose();
+            piece.transform.localRotation *= Quaternion.AngleAxis(objective.maxAngle + 10, Vector3.up);
+            piece.TrySnap();
+            Require("assembly_drop_is_neutral", attempt.actions.Count == actions && attempt.mistakes == 0 &&
+                attempt.score == score && app.Engine.Current == objective, "Off-target and misaligned drops leave the assessment untouched.");
+            piece.RestorePose(); piece.TrySnap();
+            Require("assembly_can_retry_after_drop", app.Engine.IsComplete(objective.id) && attempt.mistakes == 0,
+                "An aligned release after dropping the same piece earns full credit.");
+
+            var variant = app.Catalog.units.Single(u => u.id == "pneumothorax").variants.Single(v => v.difficulty == Difficulty.Easy);
+            app.StartActivity(variant, SessionPhase.Assessment); yield return 4;
+            var errors = new List<string>();
+            var finding = app.Structures[app.Engine.Current.targetId];
+            Require("case_pickup_surface", app.Presentation.TryGetExposedSurface(finding, Camera.main.transform.position, out var surface),
+                "The finding is reachable with the controller.");
+            var direction = (surface - Camera.main.transform.position).normalized;
+            var start = surface - direction * .07f;
+            var rotation = Quaternion.LookRotation(direction, Vector3.up);
+            SetHandWorld(start, rotation); yield return 6;
+            Grip(true); Trigger(true); yield return 8;
+            Require("case_grip_selected_anatomy", finding.Grab.isSelected, "The controller picked up the case anatomy.");
+            SetHandWorld(start + Vector3.up * .08f, rotation); yield return 6;
+            Grip(false); Trigger(false); yield return 6;
+            Require("case_inspection_is_neutral", !finding.Grab.isSelected && app.Engine.Attempt.actions.Count == 0 &&
+                app.Engine.Attempt.mistakes == 0 && app.Engine.Attempt.score == 0, "Lifting and dropping anatomy does not submit a finding.");
+            var step = LearningSceneActionFixture.CompleteCurrent(app, errors);
+            while (step.MoveNext()) yield return 1;
+            var dock = app.Procedure.Reasoning;
+            var wrongChoice = dock.Tokens.Values.First(t => t.toolId != app.Engine.Current.toolId);
+            attempt = app.Engine.Attempt; actions = attempt.actions.Count; score = attempt.score;
+            wrongChoice.desktopHeld = true; yield return 2;
+            wrongChoice.desktopHeld = false; wrongChoice.transform.position = dock.TargetPoint;
+            Physics.SyncTransforms(); yield return 2;
+            Require("case_unarmed_drop_is_neutral", attempt.actions.Count == actions && attempt.mistakes == 0 && attempt.score == score,
+                "A token arriving at the dock only after release is not an answer.");
+            step = LearningSceneActionFixture.CompleteCurrent(app, errors);
+            while (step.MoveNext()) yield return 1;
+            Require("case_deliberate_dock_placement", errors.Count == 0 && app.Engine.Current.targetId == "equipment:chart",
+                "A choice held at the dock can still be submitted.");
+
+            var tool = app.Procedure.Tools["swab"];
+            actions = attempt.actions.Count; score = attempt.score;
+            tool.desktopHeld = true; tool.activating = true;
+            float until = Time.time + 1.2f;
+            while (Time.time < until) yield return 1;
+            tool.desktopHeld = false; tool.activating = false; yield return 2;
+            tool.transform.position += app.Procedure.TargetPoint - tool.Tip;
+            tool.desktopHeld = true;
+            until = Time.time + 1.2f;
+            while (Time.time < until) yield return 1;
+            tool.desktopHeld = false; yield return 2;
+            Require("case_tool_handling_is_neutral", attempt.actions.Count == actions && attempt.mistakes == 0 && attempt.score == score,
+                "Operating away from the chart or setting the wrong tool down at the chart cannot deduct points.");
+            tool.desktopHeld = true; tool.activating = true;
+            until = Time.realtimeSinceStartup + 5;
+            while (attempt.mistakes == 0 && Time.realtimeSinceStartup < until) yield return 1;
+            tool.desktopHeld = false; tool.activating = false; yield return 2;
+            Require("case_deliberate_wrong_tool", attempt.mistakes == 1 && attempt.actions.Count == actions + 1 &&
+                !attempt.criticalFailure && Mathf.Approximately(attempt.score, Mathf.Max(0, score - 5)),
+                "Operating the wrong tool at the chart still records exactly one five-point mistake.");
+        }
+
         IEnumerable<int> VerifyCaseClarity()
         {
             void Check(string id,bool passed,string detail)=>report.checks.Add(new LearningVRSimulatorVerification.Check{id=id,passed=passed,detail=detail});

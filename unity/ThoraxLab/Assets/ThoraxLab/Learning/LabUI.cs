@@ -130,7 +130,7 @@ namespace ThoraxLab.Learning
             Button(content,working?"Return to activity":app.Account.UserId!=null||app.Preview?"Return to lab":"Return to sign-in",ReturnFromMenu,true);
             Button(content,"Settings",()=>{previousScreen=ReturnFromMenu;ShowSettings();});
             Button(content,"How to play & unlock levels",()=>ShowLearningGuidelines(ShowPauseMenu));
-            if(app.Account.UserId!=null||app.Preview)Button(content,"Your progress",()=>Leave(ShowProgress));
+            if(app.Account.UserId!=null||app.Preview){Button(content,"My Activities",()=>Leave(ShowMyActivities));Button(content,"Your progress",()=>Leave(ShowProgress));}
             Button(content,"Move panel in front of me",RecallPanel);
             if(working)Button(content,app.MuseumActive?"Leave museum":"Save step and leave activity",()=>Leave(ShowHub));
             Text(content,"Press B on the right controller or Y on the left to bring this panel in front of you. Use the trigger to select. Hold grip on the top bar to move or rotate the panel.",21,Muted);
@@ -199,6 +199,9 @@ namespace ThoraxLab.Learning
             if(app.Account.UserId==null&&!app.Preview){ShowSignIn();return;}
             if(!app.Session.busy){app.Interrupt();app.Session.SetMode(LabMode.Explore);if(app.Presentation)app.Presentation.ShowIntact();}
             Page("Career",app.Progress.orientationCompleted?"What will you discover next?":"Your operating room");
+            Button(content, "My Activities", ShowMyActivities);
+            int dueReviews = DueReviews(ActivityHistory.Completed(app.Progress).ToList()).Count;
+            if (dueReviews > 0) Button(content, "Reviews ready (" + dueReviews + ")", () => ActivityList(true, 0));
             if (app.Account.CanOpenDemoLogs) Button(content, "Logs", ShowDemoLogs);
             if(!app.Progress.orientationCompleted)
             {
@@ -402,6 +405,7 @@ namespace ThoraxLab.Learning
             }
             else if(!app.Sandbox&&app.Engine!=null)
             {
+                if(app.ActiveReplay!=null) Text(content,"Practice replay · original score kept",24,Accent);
                 stepLabel=Text(content,"",22,Muted);
                 if(app.Variant.mode==LearningMode.GuidedDissection){
                     var tools=Row(content,"Cutting tools",8);
@@ -420,7 +424,7 @@ namespace ThoraxLab.Learning
                 if(app.Unit.isCase)Button(content,"Case and controls",ShowCaseControls);
                 if(app.Engine.Attempt.phase!=SessionPhase.Assessment)
                     Button(content,"Show me this step",()=>{app.RevealHint();app.Demonstrator.Play();app.NarrateCurrentStep();});
-                finishButton=Button(content,app.Engine.Attempt.phase==SessionPhase.Assessment?"Finish assessment":"Finish activity",app.Finish,true,completed:true);
+                finishButton=Button(content,app.ActiveReplay!=null?"Finish replay":app.Engine.Attempt.phase==SessionPhase.Assessment?"Finish assessment":"Finish activity",app.Finish,true,completed:true);
                 selectedLabel=Text(content,"",21,Muted);
                 Button(content,"Tools and more help",ShowActivityTools);
                 Text(content,(app.Variant.mode==LearningMode.GuidedDissection?"Cut a chunk, then grip that separated piece to lift and turn it. Whole layers stay on the table. ":"Grip visible anatomy to lift and turn it. Inspection parts return on release. ")+MovementSummary(),22,Muted);
@@ -490,6 +494,7 @@ namespace ThoraxLab.Learning
             else if(!attempt.passed)Button(content,"Practise this step again",()=>app.StartActivity(variant,SessionPhase.Practice),true);
             else Button(content,"Choose your next activity",()=>Leave(ShowModes),true);
             Button(content,"Review your steps",ShowAttemptFeedback);
+            Button(content,"My Activities",()=>Leave(ShowMyActivities));
         }
         void ShowAttemptFeedback()
         {
@@ -546,7 +551,7 @@ namespace ThoraxLab.Learning
                 if(finishButton){finishButton.interactable=current==null;finishButton.gameObject.SetActive(current==null);}
             }
             if(windowLabel){windowLabel.text=app.TeachingWindowLabel??"";windowLabel.gameObject.SetActive(!string.IsNullOrEmpty(windowLabel.text));}
-            if(selectedLabel)selectedLabel.text=(app.Variant?.mode==LearningMode.GuidedDissection||app.Sandbox?(app.Session.saw?"Equipped: BONE SAW":"Equipped: SCALPEL")+" · ray reach 3 m\n":"")+(app.Variant?.mode==LearningMode.IdentifyEnumerate&&app.Markers?"Marked "+app.Markers.Count+" of "+app.Variant.objectives.Length+" in this set.\n":"")+(app.Session.selected&&app.Settings.Current.labels?"Selected: "+app.Session.selected.record.name:"");
+            if(selectedLabel)selectedLabel.text=(app.Variant?.mode==LearningMode.GuidedDissection||app.Sandbox?(app.Session.saw?"Equipped: BONE SAW":"Equipped: SCALPEL")+" · ray reach 3 m\n":"")+(app.Variant?.mode==LearningMode.IdentifyEnumerate&&app.Markers?"Marked "+app.Markers.Count+" of "+app.Variant.objectives.Length+" in this set.\n":"")+(app.Session.selected&&app.ActiveReplay==null&&app.Settings.Current.labels?"Selected: "+app.Session.selected.record.name:"");
             if(caption){caption.text=app.Settings.Current.captions?app.Narrator.Caption:"";caption.fontSize=22*app.Settings.Current.EffectiveCaptionScale;captionPanel.gameObject.SetActive(!string.IsNullOrEmpty(caption.text));}
         }
         bool welcomeSpoken;

@@ -305,6 +305,7 @@ class Program
         {
             var catalog = JsonSerializer.Deserialize<LearningCatalog>(File.ReadAllText(args[0]), Json);
             CaseIncisionTests.Run(catalog, Check);
+            ActivityHistoryTests.Run(catalog, Check);
             IdentificationFocusTests.Run(catalog,Path.Combine(Path.GetDirectoryName(args[0]),"..","..","anatomy-catalog.json"),Check);
             MuseumCollectionTests.Run(Path.Combine(Path.GetDirectoryName(args[0]),"..","..","anatomy-catalog.json"),Check);
             Check(catalog.units.Length == 12, "Expected six anatomy units and six cases.");

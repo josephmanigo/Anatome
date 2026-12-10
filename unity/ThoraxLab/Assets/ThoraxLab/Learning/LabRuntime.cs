@@ -9,7 +9,7 @@ using UnityEngine.XR;
 
 namespace ThoraxLab.Learning
 {
-    public sealed class LabRuntime : MonoBehaviour
+    public sealed partial class LabRuntime : MonoBehaviour
     {
         public static LabRuntime Instance { get; private set; }
         public DissectionSession Session { get; private set; }
@@ -193,13 +193,13 @@ namespace ThoraxLab.Learning
         }
         public bool Unlocked(ScenarioVariant variant) => variant != null && ProgressRules.IsUnlocked(Progress, variant.mode, variant.unitId, variant.difficulty, variant.version);
         public void StartActivity(ScenarioVariant variant, SessionPhase phase) => BeginActivity(variant,phase,null);
-        void BeginActivity(ScenarioVariant variant, SessionPhase phase, AttemptRecord resumed)
+        void BeginActivity(ScenarioVariant variant, SessionPhase phase, AttemptRecord resumed, ActivityReview review = null)
         {
             if (!XRReady&&!VerificationRunning) { Message(XRStatus); return; }
             if (resumed != null && (!ProgressRules.CanResume(resumed,variant) || resumed.userId != Progress.userId || resumed.resetGeneration != Progress.resetGeneration))
             { Message("This saved activity belongs to an earlier curriculum or another account. Start this unit's Easy activity; previous results are preserved."); return; }
-            if (!Unlocked(variant)) { Message("Complete orientation, then pass this unit's Easy assessment before Medium, and Medium before Hard."); return; }
-            Interrupt(); Notice=""; Unit = Catalog.units.First(u => u.id == variant.unitId); Variant = variant; Sandbox = false;
+            if (review == null && !Unlocked(variant)) { Message("Complete orientation, then pass this unit's Easy assessment before Medium, and Medium before Hard."); return; }
+            Interrupt(); ActiveReplay = review; Notice=""; Unit = Catalog.units.First(u => u.id == variant.unitId); Variant = variant; Sandbox = false;
             Session.SetMode(variant.mode == LearningMode.GuidedDissection ? LabMode.Free : LabMode.Explore);
             var attempt = new AttemptRecord { userId = Progress.userId, scenarioId = variant.id, unitId = Unit.id, contentVersion = variant.version, mode = variant.mode, difficulty = variant.difficulty, phase = phase, resetGeneration = Progress.resetGeneration, deviceId = SystemInfo.deviceUniqueIdentifier };
             Engine = new AssessmentEngine(variant, resumed ?? attempt); attemptStart = Time.realtimeSinceStartupAsDouble;
@@ -290,7 +290,11 @@ namespace ThoraxLab.Learning
                 if(structure.fragment)return;
                 var current=Engine.Current;
                 if(current==null||current.targetId!=structure.record.id)return;
-                if((distance>current.maxDistance||angle>current.maxAngle)&&Engine.Attempt.phase!=SessionPhase.Assessment){Message(AssemblyPlacementFeedback??"Bring the piece into its outline, then release.");return;}
+                if (distance > current.maxDistance || angle > current.maxAngle)
+                {
+                    Message("Pick up the piece again to adjust its position or rotation.");
+                    return;
+                }
                 bool accepted = Emit(new InteractionAction { kind = ActionKind.Place, targetId = structure.record.id, contactVerified = true, distance = distance, angle = angle, localPosition = Vec(structure.transform.localPosition), localRotation = Quat(structure.transform.localRotation) });
                 if (accepted) structure.RestorePose();
             }
@@ -376,7 +380,16 @@ namespace ThoraxLab.Learning
         }
         public void Finish()
         {
-            if (Engine == null || Session.busy) return; Engine.Finish(); Save(); Narrator.Stop(); UI.ShowResults(); _ = Synchronize();
+            if (Engine == null || Session.busy || Engine.Attempt.status != AttemptStatus.Active) return;
+            Engine.Finish(); Save(); Narrator.Stop();
+            if (ActiveReplay != null)
+            {
+                var review = ActiveReplay;
+                Interrupt();
+                UI.ShowActivityDetails(review.sourceId);
+                return;
+            }
+            UI.ShowResults(); _ = Synchronize();
         }
         public void Interrupt()
         {
@@ -384,7 +397,7 @@ namespace ThoraxLab.Learning
             if(Museum)Museum.Close();
             if(Markers)Markers.Clear();
             if (Engine != null && Engine.Attempt.status == AttemptStatus.Active) { Save(); Engine.Attempt.status = AttemptStatus.Interrupted; }
-            Engine = null; Sandbox = false; OrientationActive=false; if(Coach)Coach.Clear();removedStrokes.Clear();removedChunks.Clear();if(Demonstrator)Demonstrator.Stop();if (Procedure) Procedure.Clear(); if (Narrator) Narrator.Stop();
+            Engine = null; ActiveReplay = null; Sandbox = false; OrientationActive=false; if(Coach)Coach.Clear();removedStrokes.Clear();removedChunks.Clear();if(Demonstrator)Demonstrator.Stop();if (Procedure) Procedure.Clear(); if (Narrator) Narrator.Stop();
         }
         public void ResumeLast()
         {
@@ -407,6 +420,16 @@ namespace ThoraxLab.Learning
             if (Progress == null || saveBlocked) return;
             try
             {
+                if (ActiveReplay != null && Engine != null)
+                {
+                    if (ActivityHistory.Reviews(Progress).Contains(ActiveReplay))
+                    {
+                        ActiveReplay.replay = JsonUtility.FromJson<AttemptRecord>(JsonUtility.ToJson(Engine.Attempt));
+                        ActiveReplay.completedUtc = Engine.Attempt.completedUtc;
+                        SaveReviewProgress();
+                    }
+                    return;
+                }
                 if (Engine != null)
                 {
                     var copy = JsonUtility.FromJson<AttemptRecord>(JsonUtility.ToJson(Engine.Attempt)); ProgressRules.AddAttempt(Progress, copy);
@@ -457,12 +480,21 @@ namespace ThoraxLab.Learning
         {
             if (Preview || Account?.UserId == null || saveBlocked || syncing) return;
             syncing = true; var accountProgress = Progress;
+            int completedBefore = ActivityHistory.Completed(accountProgress).Count();
+            int generationBefore = accountProgress.resetGeneration;
             try
             {
                 await Account.Sync(accountProgress, Engine?.Attempt.id);
                 if (ReferenceEquals(Progress, accountProgress))
                 {
                     if(Engine!=null&&Engine.Attempt.resetGeneration!=Progress.resetGeneration){if(Inspector)Inspector.Close();Engine=null;Session.ResetSpecimen();Procedure.Clear();UI.ShowHub();Notice="Progress was reset on another device. This old attempt has been closed.";}
+                    if (generationBefore != Progress.resetGeneration && (UI.ScreenName == "Activity history" || UI.ScreenName.StartsWith("Recall") || UI.ScreenName == "Recorded answers" || UI.ScreenName == "Review feedback"))
+                        UI.ShowMyActivities();
+                    else if (completedBefore != ActivityHistory.Completed(Progress).Count())
+                    {
+                        if (UI.ScreenName == "Career") UI.ShowHub();
+                        else if (UI.ScreenName == "My Activities") UI.ShowMyActivities();
+                    }
                     progressStore.Save(Progress); SyncStatus = Progress.pendingSync||Progress.attempts.Any(a=>!a.synced&&a.status==AttemptStatus.Completed)?"Saved locally · sync pending":"Synced"; Changed?.Invoke();
                 }
             }

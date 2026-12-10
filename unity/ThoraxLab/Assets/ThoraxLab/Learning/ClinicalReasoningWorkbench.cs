@@ -12,7 +12,7 @@ namespace ThoraxLab.Learning
         LabRuntime app;
         ObjectiveDefinition objective;
         readonly Dictionary<string, ProcedureTool> tokens = new();
-        readonly HashSet<ProcedureTool> armed = new();
+        readonly Dictionary<ProcedureTool, bool> heldAtDock = new();
         readonly HashSet<ProcedureTool> requireRelease = new();
         readonly Dictionary<ProcedureTool, Vector3> rests = new();
         readonly List<TextMeshPro> labels = new();
@@ -76,15 +76,22 @@ namespace ThoraxLab.Learning
                 if(!hints)foreach(var marker in hintMarkers)marker.SetActive(false);
             }
             if (!app || !app.CanInteract || app.Engine?.Current != objective || !app.UI.WorkspaceVisible)
-            { foreach(var token in tokens.Values)if(token.Held||armed.Contains(token))requireRelease.Add(token);armed.Clear();SetDockFeedback(false,false); return; }
+            { foreach(var token in tokens.Values)if(token.Held||heldAtDock.ContainsKey(token))requireRelease.Add(token);heldAtDock.Clear();SetDockFeedback(false,false); return; }
             bool holding=false,ready=false;
             foreach (var token in tokens.Values)
             {
                 if(requireRelease.Contains(token)){if(!token.Held){Restore(token);requireRelease.Remove(token);}continue;}
-                if (token.Held) { armed.Add(token);holding=true;ready|=DockDistance(token)<=objective.maxDistance;continue; }
-                if (!armed.Remove(token)) continue;
+                if (token.Held)
+                {
+                    bool atDock = DockDistance(token) <= objective.maxDistance;
+                    heldAtDock[token] = atDock;
+                    holding = true;
+                    ready |= atDock;
+                    continue;
+                }
+                if (!heldAtDock.Remove(token, out bool wasAtDock)) continue;
                 float distance = DockDistance(token);
-                if (distance > objective.maxDistance) { Restore(token);app.Message("Move the choice to the patient-plan dock. Release grip when it says ‘Release grip to place’.");continue; }
+                if (!wasAtDock || distance > objective.maxDistance) { Restore(token);app.Message("Move the choice to the patient-plan dock. Release grip when it says ‘Release grip to place’.");continue; }
                 var action = new InteractionAction { kind = ActionKind.ClinicalDecision, targetId = objective.targetId, toolId = token.toolId,
                     equipmentState = "placed", contactVerified = true, distance = distance, angle = 0, localPosition = new[] { token.transform.position.x, token.transform.position.y, token.transform.position.z } };
                 bool accepted = app.Emit(action);
@@ -110,10 +117,10 @@ namespace ThoraxLab.Learning
             if(dockLabel.text!=text)dockLabel.text=text;
             dockColor??=new MaterialPropertyBlock();dockColor.SetColor("_BaseColor",ready?LabWidgets.Accent:new Color(.25f,.36f,.40f));dockRenderer.SetPropertyBlock(dockColor);
         }
-        void OnDisable(){foreach(var token in tokens.Values)if(token&&(token.Held||armed.Contains(token)))requireRelease.Add(token);armed.Clear();}
+        void OnDisable(){foreach(var token in tokens.Values)if(token&&(token.Held||heldAtDock.ContainsKey(token)))requireRelease.Add(token);heldAtDock.Clear();}
         void ResetTokens()
         {
-            armed.Clear(); requireRelease.Clear(); tokens.Clear(); rests.Clear(); labels.Clear(); hintMarkers.Clear();
+            heldAtDock.Clear(); requireRelease.Clear(); tokens.Clear(); rests.Clear(); labels.Clear(); hintMarkers.Clear();
             foreach (Transform child in transform) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
         }
         static void Part(Transform parent, string title, PrimitiveType type, Vector3 position, Vector3 size, Material material)

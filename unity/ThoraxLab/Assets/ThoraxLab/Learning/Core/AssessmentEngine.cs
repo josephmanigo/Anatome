@@ -200,7 +200,7 @@ namespace ThoraxLab.Learning
         {
             if (generation <= progress.resetGeneration) return;
             progress.resetGeneration = generation;
-            progress.attempts.Clear(); progress.rewards.Clear(); progress.checkpoints.Clear();
+            progress.attempts.Clear(); progress.rewards.Clear(); progress.checkpoints.Clear(); progress.reviews?.Clear();
             progress.orientationCompleted = false;
         }
 

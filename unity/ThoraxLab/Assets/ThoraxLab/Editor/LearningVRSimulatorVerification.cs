@@ -317,6 +317,18 @@ namespace ThoraxLab.Editor
                 Quaternion.Angle(Camera.main.transform.localRotation, headState.deviceRotation) < .5f &&
                 Vector3.Distance(hand.transform.localPosition, rightState.devicePosition) < .005f,
                 "Camera and LabHandInteractor transforms follow queued simulator local poses through LearningXRInput; focused=" + app.Focused);
+            if (Environment.GetCommandLineArgs().Contains("--my-activities-only"))
+            {
+                foreach (int frames in VerifyMyActivities()) yield return frames;
+                yield break;
+            }
+            if (Environment.GetCommandLineArgs().Contains("--handling-score-only"))
+            {
+                app.EnterPreview();
+                app.Progress.orientationCompleted = true;
+                foreach (int frames in VerifyHandlingScore()) yield return frames;
+                yield break;
+            }
             foreach (var frames in VerifyPanelRecall()) yield return frames;
             if (Environment.GetCommandLineArgs().Contains("--panel-recall-only")) yield break;
             foreach (var frames in VerifyScrubEntry()) yield return frames;

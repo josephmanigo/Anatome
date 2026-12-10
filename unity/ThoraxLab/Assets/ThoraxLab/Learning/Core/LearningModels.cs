@@ -67,6 +67,7 @@ namespace ThoraxLab.Learning
         public string id = Guid.NewGuid().ToString("N");
         public string targetId, toolId, equipmentState;
         public ActionKind kind;
+        internal InteractionAction ReviewCopy() => (InteractionAction)MemberwiseClone();
         public int sequence;
         public double elapsedSeconds;
         public bool contactVerified;
@@ -122,6 +123,7 @@ namespace ThoraxLab.Learning
         public bool pendingSync;
         public long localRevision;
         public List<AttemptRecord> attempts = new List<AttemptRecord>();
+        public List<ActivityReview> reviews = new List<ActivityReview>();
         public List<RewardRecord> rewards = new List<RewardRecord>();
         public List<ActivityCheckpoint> checkpoints = new List<ActivityCheckpoint>();
     }

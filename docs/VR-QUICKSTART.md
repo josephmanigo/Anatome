@@ -76,11 +76,17 @@ After orientation, choose **Start an Easy lesson** for a short chest-wall identi
 
 **Pass that unit/mode's Easy assessment to open Medium, then Medium to open Hard.** Passing requires at least 80%, every essential objective and no essential preservation failure. Lessons/practice prepare you; they do not unlock the next difficulty by themselves. There is no mandatory timer, and retries are unlimited. Guest progress lasts for this session only.
 
+## Review your activities
+
+Open **My Activities** on the lab hub or Menu. Choose a finished activity to see its original score, correct and incorrect submissions, and expected answers. **Try again** opens the 3D activity as a separate replay. Replay scores do not change the original assessment, XP, or unlocked levels.
+
+**Reviews ready** appears on the hub when a follow-up is due. A short knowledge review opens seven days after the first completion of each activity and difficulty. The thirty-day check uses alternate questions and shows feedback after the final submission. You can leave and resume either check. Signed-in students keep review results on the headset where they took them. Guests keep history for the current session.
+
 ## Get comfortable
 
 Press **B** on the right controller or **Y** on the left to bring the current panel directly in front of you at eye height. It stays there when you turn. Use the trigger to select, the stick to scroll, and grip the panel's top edge to move it by hand. You can also choose **Move panel in front of me** from the Menu.
 
-Opening Pause or losing tracking during orientation returns held skin to the table without completing the lesson. Release grip before trying again after tracking returns. During assembly, the part remains linked to its anatomical reference while held; the guide updates as you move and rotate it. Practice gives forgiving placement feedback. An incorrect assessment release remains in your recorded attempt after correction or Restore.
+Opening Pause or losing tracking during orientation returns held skin to the table without completing the lesson. Release grip before trying again after tracking returns. During assembly, the part remains linked to its anatomical reference while held; the guide updates as you move and rotate it. Practice gives forgiving placement feedback. Dropping a loose or misaligned assembly part leaves the score unchanged.
 
 Start with **VR comfort** for seated layout, table height, recentering, movement and turning. **Learning & accessibility** contains text/caption sizing, labels, contrast and reduced motion. **Graphics & display** contains Low, Medium, High, Very High and Extreme. Performance suggestions wait for your choice. **Profiles** can name, duplicate and save a setup. Apply keeps your settings; Cancel discards the draft.
 
