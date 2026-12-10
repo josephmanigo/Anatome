@@ -75,6 +75,7 @@ namespace ThoraxLab.Learning
             DismissModal();
             foreach(Transform child in screen){child.gameObject.SetActive(false);Destroy(child.gameObject);}
             currentScreen=name;objectiveStatus=objectiveHeading=notice=caption=selectedLabel=stepLabel=windowLabel=null;captionPanel=null;finishButton=null;progressFill=null;
+            screen.sizeDelta=new Vector2(name=="Logs"?1160:700,860);
             Camera.main.rect=new Rect(0,0,1,1);
             var edge=LabUIVisuals.Surface(screen,"Glass thickness",new Color(.12f,.25f,.31f));edge.raycastTarget=false;Fill(edge.rectTransform);edge.rectTransform.anchoredPosition=new Vector2(5,-7);edge.rectTransform.localPosition+=Vector3.forward*7;LabUIVisuals.Border(edge.rectTransform);
             var glassColor=LabUIVisuals.ConsoleColor(app.Settings.Current);
@@ -231,9 +232,12 @@ namespace ThoraxLab.Learning
         {
             if (!app.Account.CanOpenDemoLogs) { ShowHub(); return; }
             Page("Logs", "Logs", back: ShowHub, backName: "Back to lab");
-            var roster = Text(content, "Loading account IDs…", 24, Accent);
-            Button(content, "Refresh logs", ShowDemoLogs);
+            var toolbar = NavigationRow(content, "Logs toolbar");
+            var roster = Text(toolbar, "Loading account IDs…", 24, Accent);
+            Size(roster, width: 0, flexible: 2.8f);
+            Button(toolbar, "Refresh logs", ShowDemoLogs);
             var panel = content;
+            var compactColumnWidths = new float[3];
             Load();
 
             async void Load()
@@ -246,19 +250,34 @@ namespace ThoraxLab.Learning
                     roster.text = string.Format(CultureInfo.InvariantCulture,
                         "Average {0:0.0}%   ·   Highest {1}%   ·   Lowest {2}%",
                         accounts.Average(a => a.scorePercent), accounts.Max(a => a.scorePercent), accounts.Min(a => a.scorePercent));
-                    AddRow(panel, "Account ID", "Date Played", "Score", "Retries");
-                    Rule(panel);
-                    foreach (var account in accounts)
+                    var table = Column(panel, "Activity log table", spacing: 10);
+                    AddActivityRow(table, "", "Topic", "Difficulty", "Score", "Retries", "Date played", true);
+                    foreach (var history in accounts.GroupBy(a => a.accountId)
+                        .OrderBy(g => g.First().accountNumber > 0 ? g.First().accountNumber : int.MaxValue)
+                        .ThenBy(g => g.Key, StringComparer.Ordinal))
                     {
-                        var group = Column(panel, "Activity result", spacing: 2);
-                        if (account.accountNumber > 0)
-                            Text(group, "Account " + account.accountNumber.ToString("D3", CultureInfo.InvariantCulture), 24, Accent);
-                        AddRow(group, account.accountId, account.playedOn.ToString("MMM'.' d, yyyy", CultureInfo.InvariantCulture),
-                            account.scorePercent + "%", account.assessmentRetries.ToString());
-                        string unit = app.Catalog.units.FirstOrDefault(u => u.id == account.unitId)?.title ?? account.unitId;
-                        Text(group, ModeName(account.mode) + " · " + unit, 22, Ink);
-                        Text(group, "Difficulty  " + account.difficulty, 20, Muted);
-                        Rule(panel);
+                        var card = LabUIVisuals.Surface(table, "Account history", HighContrast ? Ground : Color.Lerp(Ground, Surface, .55f));
+                        card.raycastTarget = false;
+                        var layout = card.gameObject.AddComponent<VerticalLayoutGroup>();
+                        layout.childControlHeight = layout.childControlWidth = layout.childForceExpandWidth = true;
+                        layout.childForceExpandHeight = false;
+                        layout.padding = new RectOffset(0, 0, 6, 8);
+                        var header = TableRow(card.transform, "Log account header");
+                        LabUIVisuals.Icon(header, LabGlyph.Layers, Accent, 26);
+                        int number = history.First().accountNumber;
+                        string title = number > 0 ? "Account " + number.ToString("D3", CultureInfo.InvariantCulture) : "Account";
+                        Text(header, title, 26, Accent).fontStyle = FontStyles.Bold;
+                        var id = Text(header, history.Key, 22, Muted);
+                        id.alignment = TextAlignmentOptions.MidlineRight;
+                        Size(id, width: 0, flexible: 1);
+                        Rule(card.transform);
+                        foreach (var result in history.OrderBy(a => a.mode).ThenBy(UnitTitle, StringComparer.Ordinal).ThenBy(a => a.difficulty))
+                        {
+                            AddActivityRow(card.transform, ModeName(result.mode), UnitTitle(result),
+                                result.difficulty.ToString(), result.scorePercent + "%", result.assessmentRetries.ToString(CultureInfo.InvariantCulture),
+                                result.playedOn.ToString("d MMM yyyy", CultureInfo.InvariantCulture));
+                        }
+                        LabUIVisuals.Border(card.rectTransform);
                     }
                 }
                 catch (Exception ex)
@@ -269,19 +288,37 @@ namespace ThoraxLab.Learning
                 }
             }
 
-            void AddRow(Transform parent, string id, string played, string score, string retries)
-            {
-                var row = NavigationRow(parent, "Assessment log row");
-                Cell(id, 2.9f);
-                Cell(played, 1.8f);
-                Cell(score, .8f, TextAlignmentOptions.MidlineRight);
-                Cell(retries, 1f, TextAlignmentOptions.MidlineRight);
+            string UnitTitle(LogAccount result) =>
+                app.Catalog.units.FirstOrDefault(u => u.id == result.unitId)?.title ?? result.unitId;
 
-                void Cell(string value, float weight, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
+            RectTransform TableRow(Transform parent, string name)
+            {
+                var row = NavigationRow(parent, name);
+                var layout = row.GetComponent<HorizontalLayoutGroup>();
+                layout.padding = new RectOffset(18, 18, 5, 5);
+                layout.spacing = 16;
+                return row;
+            }
+
+            void AddActivityRow(Transform parent, string mode, string activity, string level, string score,
+                string retries, string date, bool heading = false)
+            {
+                var row = TableRow(parent, heading ? "Log column headings" : "Assessment log row");
+                Cell(mode, 2.35f, Ink);
+                Cell(activity, 2.6f, Ink);
+                Cell(level, 0, Muted, compactColumn: 0);
+                Cell(score, 0, Accent, TextAlignmentOptions.MidlineRight, 1).fontStyle = FontStyles.Bold;
+                Cell(retries, 0, Ink, TextAlignmentOptions.MidlineRight, 2);
+                Cell(date, 1.62f, Muted, TextAlignmentOptions.MidlineRight);
+                TextMeshProUGUI Cell(string value, float weight, Color color, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft, int compactColumn = -1)
                 {
-                    var label = Text(row, value, 22);
+                    var label = Text(row, value, 22, heading ? Muted : color);
+                    if (heading) label.fontStyle = FontStyles.Bold;
                     label.alignment = alignment;
-                    Size(label, width: 0, flexible: weight);
+                    if (heading && compactColumn >= 0)
+                        compactColumnWidths[compactColumn] = Mathf.Ceil(label.GetPreferredValues(value, Mathf.Infinity, Mathf.Infinity).x) + 10;
+                    Size(label, width: compactColumn >= 0 ? compactColumnWidths[compactColumn] : 0, flexible: weight);
+                    return label;
                 }
             }
         }
@@ -525,7 +562,7 @@ namespace ThoraxLab.Learning
         }
         void SetXRLayout()
         {
-            canvas.renderMode=RenderMode.WorldSpace;canvas.worldCamera=Camera.main;screen.sizeDelta=new Vector2(700,860);screen.localScale=Vector3.one*.00085f;
+            canvas.renderMode=RenderMode.WorldSpace;canvas.worldCamera=Camera.main;screen.localScale=Vector3.one*.00085f;
             Camera.main.rect=new Rect(0,0,1,1);
             // Recenter at eye height even when the learner is looking down at the table.
             var forward=Vector3.ProjectOnPlane(Camera.main.transform.forward,Vector3.up).normalized;
