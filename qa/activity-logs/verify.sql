@@ -42,12 +42,14 @@ do $$ declare rows jsonb; begin
   end;
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
   rows := public.thorax_activity_logs()->'accounts';
-  if jsonb_array_length(rows) <> 104
+  if jsonb_array_length(rows) <> 416
     or (select count(distinct r->>'accountNumber') from jsonb_array_elements(rows) r) <> 31
     or exists (select 1 from jsonb_array_elements(rows) r group by r->>'accountId'
                having count(distinct r->>'accountNumber') <> 1)
-    or exists (select 1 from jsonb_array_elements(rows) r where (r->>'accountNumber')::int between 1 and 30
-               group by r->>'accountNumber' having count(distinct r->>'mode') < 2)
+    or exists (select 1 from generate_series(1,30) a(n) cross join generate_series(0,3) m(id)
+               where not exists (select 1 from jsonb_array_elements(rows) r
+                 where (r->>'accountNumber')::int = a.n and (r->>'mode')::int = m.id
+                 group by r->>'unitId' having count(distinct (r->>'difficulty')::int) = 3))
     or (rows->0->>'accountNumber')::int < 31
     or not exists (select 1 from jsonb_array_elements(rows) r
                    where r @> '{"accountNumber":2,"unitId":"airways","mode":1,"difficulty":1,"scorePercent":75,"assessmentRetries":4}')

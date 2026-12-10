@@ -1,8 +1,8 @@
 {
-  "verifiedUtc": "2026-12-10T12:32:17.872762+00:00",
-  "apk": "C:\\Users\\My Pc\\Downloads\\Anatome-main\\Anatome-main\\builds\\Anatome-1.6.9-Activity-Logs.apk",
-  "artifactSha256": "12bf2fe017d5914ffe9eed17eb5bb2529f98a6bb6eb7d64b3e37c3d91530c76c",
-  "bytes": 250487275,
+  "verifiedUtc": "2026-12-10T15:04:45.924832+00:00",
+  "apk": "C:\\Users\\My Pc\\Downloads\\Anatome-main\\Anatome-main\\builds\\Anatome-1.6.9-Numbered-Logs.apk",
+  "artifactSha256": "d3a921a650f3adda208979a532dffba59db700a137e9f66560c0890d0e495627",
+  "bytes": 250502391,
   "package": "org.thoraxlab.learning",
   "checks": [
     {
