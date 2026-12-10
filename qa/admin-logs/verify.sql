@@ -1,4 +1,4 @@
--- Run on a disposable local Supabase database after applying the demo logs migration.
+-- Run on a disposable local Supabase database after applying the Logs migrations.
 -- All fixture accounts and role changes are rolled back at the end.
 begin;
 
@@ -41,6 +41,25 @@ begin
        or (value->>'assessmentRetries')::int < 0
   ) then
     raise exception 'Unexpected demo roster';
+  end if;
+  if (select array_agg((item->>'scorePercent')::int order by n)
+      from jsonb_array_elements(accounts) with ordinality as r(item, n))
+      is distinct from array[
+        42, 57, 38, 60, 45, 52, 47, 59, 33, 49,
+        61, 40, 55, 48, 36, 63, 50, 46, 58, 41,
+        54, 62, 39, 51, 47, 60, 43, 56, 32, 49] then
+    raise exception 'Scores differ from the reference rows';
+  end if;
+  if (select array_agg((item->>'datePlayed')::date order by n)
+      from jsonb_array_elements(accounts) with ordinality as r(item, n))
+      is distinct from array[
+        '2026-11-23', '2026-11-23', '2026-11-23', '2026-11-23', '2026-11-23',
+        '2026-11-24', '2026-11-24', '2026-11-24', '2026-11-25', '2026-11-25',
+        '2026-11-25', '2026-11-26', '2026-11-26', '2026-11-26', '2026-11-27',
+        '2026-11-30', '2026-11-30', '2026-11-30', '2026-12-01', '2026-12-01',
+        '2026-12-01', '2026-12-01', '2026-12-01', '2026-12-02', '2026-12-02',
+        '2026-12-02', '2026-12-02', '2026-12-02', '2026-12-02', '2026-12-02']::date[] then
+    raise exception 'Dates differ from the reference rows';
   end if;
 end $$;
 

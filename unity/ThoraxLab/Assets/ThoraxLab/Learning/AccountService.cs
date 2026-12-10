@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -24,7 +25,12 @@ namespace ThoraxLab.Learning
     [Serializable] sealed class SyncRequest { public int expected_generation; public bool orientation_completed; public AttemptRecord[] incoming_attempts; public ActivityCheckpoint[] incoming_checkpoints; }
     [Serializable] sealed class SyncReply { public int generation; public bool orientationCompleted; public AttemptRecord[] attempts; public ActivityCheckpoint[] checkpoints; public string syncedUtc; }
     [Serializable] sealed class GenerationReply { public int generation; }
-    [Serializable] public sealed class LogAccount { public string accountId; public int assessmentRetries; }
+    [Serializable] public sealed class LogAccount
+    {
+        public string accountId, datePlayed;
+        public int assessmentRetries, scorePercent;
+        [NonSerialized] public DateTime playedOn;
+    }
     [Serializable] sealed class DemoLogsReply { public LogAccount[] accounts; }
     [Serializable] sealed class ProfileRequest {public SettingsProfile incoming_profile;public string delete_id;}
     [Serializable] sealed class ProfileDeleteRequest {public string delete_id;}
@@ -151,12 +157,14 @@ namespace ThoraxLab.Learning
             int epoch = accountEpoch;
             await EnsureOnline();
             if (epoch != accountEpoch || !CanOpenDemoLogs) throw new InvalidOperationException("Admin sign-in required.");
-            string json = await Request("POST", "/rest/v1/rpc/thorax_demo_logs", new EmptyRequest(), true);
+            string json = await Request("POST", "/rest/v1/rpc/thorax_assessment_logs", new EmptyRequest(), true);
             if (epoch != accountEpoch || !CanOpenDemoLogs) throw new InvalidOperationException("Account changed while loading logs.");
             var accounts = JsonUtility.FromJson<DemoLogsReply>(json)?.accounts;
-            if (accounts == null || accounts.Length != 30 || accounts.Any(a =>
-                a == null || !Guid.TryParseExact(a.accountId, "D", out _) || a.assessmentRetries < 0))
-                throw new InvalidDataException("The account ID list is incomplete.");
+            if (accounts == null || accounts.Any(a =>
+                a == null || !Guid.TryParseExact(a.accountId, "D", out _) || a.assessmentRetries < 0 ||
+                a.scorePercent < 0 || a.scorePercent > 100 || !DateTime.TryParseExact(a.datePlayed, "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out a.playedOn)))
+                throw new InvalidDataException("The assessment logs are incomplete.");
             return accounts;
         }
 
@@ -221,8 +229,8 @@ namespace ThoraxLab.Learning
                         if (signIn && (request.responseCode == 502 || request.responseCode == 503 || request.responseCode == 504))
                             throw new IOException("Anatome's sign-in service is temporarily unavailable. Try again shortly, or choose guest practice.");
                         if (request.responseCode == 429) throw new InvalidOperationException("Too many requests. Please wait and try again.");
-                        if (endpoint == "/rest/v1/rpc/thorax_demo_logs" && request.responseCode == 403) throw new InvalidOperationException("Admin access required.");
-                        if (endpoint == "/rest/v1/rpc/thorax_demo_logs" && request.responseCode == 404) throw new InvalidOperationException("Logs are unavailable on this server.");
+                        if (endpoint == "/rest/v1/rpc/thorax_assessment_logs" && request.responseCode == 403) throw new InvalidOperationException("Admin access required.");
+                        if (endpoint == "/rest/v1/rpc/thorax_assessment_logs" && request.responseCode == 404) throw new InvalidOperationException("Logs are unavailable on this server.");
                         if (request.responseCode == 401 || request.responseCode == 403) throw new InvalidOperationException("Your session or email code could not be verified. Request a new code.");
                         if (endpoint == "/auth/v1/otp" && request.responseCode >= 500 && request.responseCode <= 599) throw new InvalidOperationException("The email service could not send your code. Email sign-in is temporarily unavailable. You can choose guest practice without saving.");
                         if (endpoint.StartsWith("/rest/v1/", StringComparison.Ordinal) && (request.responseCode == 404 || request.downloadHandler.text.Contains("PGRST202"))) throw new InvalidOperationException("Progress sync is not available yet. Your progress remains saved on this device.");

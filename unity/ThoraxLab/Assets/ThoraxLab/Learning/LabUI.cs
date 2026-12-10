@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using TMPro;
@@ -231,6 +232,7 @@ namespace ThoraxLab.Learning
             if (!app.Account.CanOpenDemoLogs) { ShowHub(); return; }
             Page("Logs", "Logs", back: ShowHub, backName: "Back to lab");
             var roster = Text(content, "Loading account IDs…", 24, Accent);
+            Button(content, "Refresh logs", ShowDemoLogs);
             var panel = content;
             Load();
 
@@ -240,10 +242,15 @@ namespace ThoraxLab.Learning
                 {
                     var accounts = await app.Account.FetchDemoLogs();
                     if (!panel || content != panel || !app.Account.CanOpenDemoLogs) return;
-                    roster.text = accounts.Length + " fictional accounts · Assessment retries";
-                    AddRow("Account ID", "Retries");
+                    if (accounts.Length == 0) { roster.text = "No completed assessments yet."; return; }
+                    roster.text = string.Format(CultureInfo.InvariantCulture,
+                        "Average {0:0.0}%   ·   Highest {1}%   ·   Lowest {2}%",
+                        accounts.Average(a => a.scorePercent), accounts.Max(a => a.scorePercent), accounts.Min(a => a.scorePercent));
+                    AddRow("Account ID", "Date Played", "Score", "Retries");
                     Rule(panel);
-                    foreach (var account in accounts) AddRow(account.accountId, account.assessmentRetries.ToString());
+                    foreach (var account in accounts)
+                        AddRow(account.accountId, account.playedOn.ToString("MMM'.' d, yyyy", CultureInfo.InvariantCulture),
+                            account.scorePercent + "%", account.assessmentRetries.ToString());
                 }
                 catch (Exception ex)
                 {
@@ -253,14 +260,20 @@ namespace ThoraxLab.Learning
                 }
             }
 
-            void AddRow(string id, string retries)
+            void AddRow(string id, string played, string score, string retries)
             {
-                var row = NavigationRow(panel, "Account and retries");
-                var idLayout = Size(Text(row, id, 24), flexible: 1);
-                idLayout.minWidth = idLayout.preferredWidth = 0;
-                var count = Text(row, retries, 24);
-                count.alignment = TextAlignmentOptions.MidlineRight;
-                Size(count, width: 90 * TextScale);
+                var row = NavigationRow(panel, "Assessment log row");
+                Cell(id, 2.9f);
+                Cell(played, 1.8f);
+                Cell(score, .8f, TextAlignmentOptions.MidlineRight);
+                Cell(retries, 1f, TextAlignmentOptions.MidlineRight);
+
+                void Cell(string value, float weight, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
+                {
+                    var label = Text(row, value, 22);
+                    label.alignment = alignment;
+                    Size(label, width: 0, flexible: weight);
+                }
             }
         }
 
