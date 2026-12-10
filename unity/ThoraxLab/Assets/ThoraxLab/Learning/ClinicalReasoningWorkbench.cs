@@ -19,6 +19,7 @@ namespace ThoraxLab.Learning
         readonly List<GameObject> hintMarkers = new();
         float labelScale;
         bool labelContrast, hints;
+        SettingsProfile appliedSettings;
         Material surface, ink;
         TextMeshPro dockLabel;
         Renderer dockRenderer;
@@ -29,7 +30,7 @@ namespace ThoraxLab.Learning
         public Vector3 TargetPoint => transform.TransformPoint(new Vector3(0, .19f, .02f));
         public void Configure(LabRuntime runtime, ObjectiveDefinition definition, Vector3 position)
         {
-            ResetTokens(); app = runtime; objective = definition; transform.position = position; hints=app.Settings.Current.hints;
+            ResetTokens(); app = runtime; objective = definition; transform.position = position; appliedSettings = app.Settings.Current; hints = appliedSettings.hints;
             surface ??= new Material(Resources.Load<Material>("Learning/ControllerFace"));
             ink ??= new Material(Resources.Load<Material>("Learning/ControllerBody"));
             Part(transform, "Patient-plan dock", PrimitiveType.Cylinder, new Vector3(0, .19f, .02f), new Vector3(.20f, .006f, .20f), surface);
@@ -70,10 +71,11 @@ namespace ThoraxLab.Learning
         void Update()
         {
             if (app && (labelScale != app.Settings.Current.EffectiveTextScale || labelContrast != app.Settings.Current.highContrast)) RefreshLabels();
-            if(app && hints!=app.Settings.Current.hints)
+            if (app && (hints != app.Settings.Current.hints || !ReferenceEquals(appliedSettings, app.Settings.Current)))
             {
-                hints=app.Settings.Current.hints;
-                if(!hints)foreach(var marker in hintMarkers)marker.SetActive(false);
+                appliedSettings = app.Settings.Current;
+                hints = appliedSettings.hints;
+                if (!hints) foreach (var marker in hintMarkers) marker.SetActive(false);
             }
             if (!app || !app.CanInteract || app.Engine?.Current != objective || !app.UI.WorkspaceVisible)
             { foreach(var token in tokens.Values)if(token.Held||heldAtDock.ContainsKey(token))requireRelease.Add(token);heldAtDock.Clear();SetDockFeedback(false,false); return; }

@@ -24,7 +24,12 @@ namespace ThoraxLab.Learning
                 var resumed = ProgressRules.CanResume(saved, variant) && saved.userId == Progress.userId &&
                     saved.resetGeneration == Progress.resetGeneration ? JsonUtility.FromJson<AttemptRecord>(JsonUtility.ToJson(saved)) : null;
                 BeginActivity(variant, SessionPhase.Assessment, resumed, review);
-                if (resumed != null && ActiveReplay == review) Procedure.RestoreCheckpoint();
+                if (resumed != null && ActiveReplay == review)
+                {
+                    foreach (var objective in variant.objectives.Where(o => Engine.IsComplete(o.id)))
+                        if (objective.action == ActionKind.Place && structures.TryGetValue(objective.targetId, out var s)) s.RestorePose();
+                    Procedure.RestoreCheckpoint();
+                }
             }
             else SaveReviewProgress();
             return review;

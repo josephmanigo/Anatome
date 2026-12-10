@@ -107,7 +107,7 @@ namespace ThoraxLab.Learning
                 }
             }
             foreach (var replay in ActivityHistory.Reviews(app.Progress).Where(r => r.sourceId == id &&
-                         r.kind == ReviewKind.Replay && !string.IsNullOrEmpty(r.completedUtc)).OrderByDescending(r => r.completedUtc))
+                         r.kind == ReviewKind.Replay && r.replay != null && !string.IsNullOrEmpty(r.completedUtc)).OrderByDescending(r => r.completedUtc))
             {
                 Button(content, "Replay " + replay.replay.score.ToString("0") + "% · " + HistoryDate(replay.completedUtc),
                     () => ShowRecordedAnswers(a, replay, 0));
@@ -180,6 +180,7 @@ namespace ThoraxLab.Learning
             if (a == null) { ShowMyActivities(); return; }
             if (!string.IsNullOrEmpty(r.completedUtc)) { RecallResults(r); return; }
             int index = r.items.FindIndex(q => string.IsNullOrEmpty(q.selected));
+            if (index < 0) { RecallResults(r); return; }
             var item = r.items[index];
             Page("Recall question", ReviewName(r.kind), back: () => ShowActivityDetails(a.id), backName: "Save and leave");
             Text(content, UnitName(a) + " · Question " + (index + 1) + " of " + r.items.Count, 22, Muted);
@@ -213,8 +214,9 @@ namespace ThoraxLab.Learning
             var a = Original(r.sourceId);
             if (a == null) { ShowMyActivities(); return; }
             Page("Recall results", ReviewName(r.kind), back: () => ShowActivityDetails(a.id), backName: "Back to activity");
+            int percent = r.items.Count > 0 ? Mathf.RoundToInt(100f * r.CorrectCount / r.items.Count) : 0;
             Text(content, r.CorrectCount + " of " + r.items.Count + " correct on first submission · " +
-                Mathf.RoundToInt(100f * r.CorrectCount / r.items.Count) + "%", 27, Accent);
+                percent + "%", 27, Accent);
             Text(content, HistoryDate(r.completedUtc), 20, Muted);
             foreach (var item in r.items) { Rule(content); RecallAnswer(item); }
         }

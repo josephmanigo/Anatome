@@ -38,6 +38,7 @@ namespace ThoraxLab.Learning
         float contactDuration, effect, desiredEffect;
         float tableHeight;
         bool hints;
+        SettingsProfile appliedSettings;
         int routeIndex;
         bool connected, consumedGesture, lastActivation;
         ProcedureTool currentTool;
@@ -234,7 +235,8 @@ namespace ThoraxLab.Learning
                 AddRouteLabels();
             }
             bool guide=app.Engine.Attempt.phase!=SessionPhase.Assessment && app.Variant.difficulty==Difficulty.Easy && app.Settings.Current.hints;
-            hints=app.Settings.Current.hints;
+            appliedSettings = app.Settings.Current;
+            hints = appliedSettings.hints;
             marker.SetActive(guide);pathRoot.SetActive(guide&&objective.action==ActionKind.Trace);
             RefreshNeededTool();
         }
@@ -289,11 +291,12 @@ namespace ThoraxLab.Learning
             if(workbench.activeSelf!=visible)workbench.SetActive(visible);
             if(!visible)return;
             var objective=app.Engine?.Current;
-            if(hints!=app.Settings.Current.hints)
+            if (hints != app.Settings.Current.hints || !ReferenceEquals(appliedSettings, app.Settings.Current))
             {
-                hints=app.Settings.Current.hints;
-                bool guide=hints&&app.Engine.Attempt.phase!=SessionPhase.Assessment&&app.Variant.difficulty==Difficulty.Easy;
-                if(marker)marker.SetActive(guide);if(pathRoot)pathRoot.SetActive(guide&&objective?.action==ActionKind.Trace);
+                appliedSettings = app.Settings.Current;
+                hints = appliedSettings.hints;
+                bool guide = hints && app.Engine.Attempt.phase != SessionPhase.Assessment && app.Variant.difficulty == Difficulty.Easy;
+                if (marker) marker.SetActive(guide); if (pathRoot) pathRoot.SetActive(guide && objective?.action == ActionKind.Trace);
             }
             bool decision=objective?.action==ActionKind.ClinicalDecision;
             bool usesStation=objective!=null&&!decision&&objective.targetId.StartsWith("equipment:",StringComparison.Ordinal);
